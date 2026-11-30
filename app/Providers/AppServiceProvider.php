@@ -36,9 +36,18 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
         }
 
-        // Do not pin asset URLs to a local APP_URL — that breaks hosted deploys.
+        // Only pin the root URL when it matches the current host. Forcing a custom
+        // APP_URL (e.g. bargo.bsit3bgroup.com) while browsing *.onrender.com makes
+        // forms post across hosts and triggers 419 Page Expired (CSRF/session).
         if ($appUrl !== '' && ! $isLocalhostUrl) {
-            URL::forceRootUrl(rtrim($appUrl, '/'));
+            $configuredHost = parse_url($appUrl, PHP_URL_HOST);
+            $requestHost = $this->app->runningInConsole()
+                ? $configuredHost
+                : request()->getHost();
+
+            if (! is_string($configuredHost) || $configuredHost === '' || $configuredHost === $requestHost) {
+                URL::forceRootUrl(rtrim($appUrl, '/'));
+            }
         }
 
         RateLimiter::for('login', function (Request $request) {
